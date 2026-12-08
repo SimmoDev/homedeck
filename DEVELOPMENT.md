@@ -406,11 +406,13 @@ fails the test as it does in CI.) A test that fails only
 under a sanitizer is timing-dependent or racy; repeat it with
 `--gtest_repeat` before treating it as a flake.
 
-Every workflow declares `permissions: contents: read` and references its
-actions by full commit SHA with the release tag in a trailing comment, so a
-moved tag cannot change what CI runs. [Dependabot](.github/dependabot.yml)
-proposes the SHA bumps and the Web UI's npm dependency updates weekly; a new
-workflow must follow the same two conventions.
+Every workflow declares `permissions: contents: read`, sets a job
+`timeout-minutes` so a hung step cannot hold a runner for the 6-hour
+default, and references its actions by full commit SHA with the release tag
+in a trailing comment, so a moved tag cannot change what CI runs.
+[Dependabot](.github/dependabot.yml) proposes the SHA bumps and the Web
+UI's npm dependency updates weekly; a new workflow must follow the same
+three conventions.
 
 ## Status
 
