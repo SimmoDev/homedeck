@@ -270,6 +270,19 @@ void ScriptIdleKodi(const std::shared_ptr<WsScript>& script) {
     script->results["Player.GetActivePlayers"] = R"([])";
 }
 
+// After playback stops Kodi answers player-scoped calls for the gone player
+// with an error. A poll that read GetActivePlayers before the stop and sends
+// these calls after it must get that error, not the last playing reply.
+void ScriptNoActivePlayer(const std::shared_ptr<WsScript>& script) {
+    ScriptIdleKodi(script);
+    std::lock_guard<std::mutex> lock(script->mutex);
+    const auto error_reply = [](const nlohmann::json&) {
+        return nlohmann::json{{"error", {{"code", -32100}, {"message", "Failed to execute method."}}}};
+    };
+    script->handlers["Player.GetProperties"] = error_reply;
+    script->handlers["Player.GetItem"] = error_reply;
+}
+
 // Scripts a "playing an episode" reconcile: active player 1, transport
 // position, and a library item.
 void ScriptPlayingKodi(const std::shared_ptr<WsScript>& script) {
@@ -918,7 +931,7 @@ TEST_F(KodiClientTest, PauseThenStopNotificationsTrackPlaybackState) {
 
     // Kodi reports no active player once playback has stopped; a poll queued
     // by the pause notification must not find one and repopulate the snapshot.
-    ScriptIdleKodi(script);
+    ScriptNoActivePlayer(script);
     Push(script, R"({"jsonrpc":"2.0","method":"Player.OnStop","params":{"data":{"end":false,"item":{"title":"X"}}}})");
     ASSERT_TRUE(WaitFor([&] { return client->Snapshot().now_playing.playback == KodiPlaybackState::kInactive; }));
     EXPECT_TRUE(client->Snapshot().now_playing.title.empty());
