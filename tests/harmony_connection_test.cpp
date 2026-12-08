@@ -95,6 +95,9 @@ struct WsScript {
     // SendPendingCommands() batch, which otherwise has no observable sync
     // point to aim at (see StopDuringAnInFlightBatchSendPublishesADroppedEvent).
     bool block_next_send = false;
+    // Fails only sends whose text contains this, so a test can fail one
+    // command in a batch while the connect's own config fetch still succeeds.
+    std::string fail_send_containing;
     bool send_blocked = false;
     bool release_blocked_send = false;
     std::condition_variable send_cv;
@@ -131,6 +134,9 @@ public:
             script_->send_blocked = true;
             script_->send_cv.notify_all();
             script_->send_cv.wait(lock, [this] { return script_->release_blocked_send; });
+        }
+        if (!script_->fail_send_containing.empty() && text.find(script_->fail_send_containing) != std::string::npos) {
+            return false;
         }
         return script_->send_should_succeed;
     }
@@ -649,7 +655,7 @@ TEST_F(HarmonyConnectionTest, ConfiguredHandshakeAndConfigFetchSucceedPublishesC
         kFastBackoff);
     connection.Start();
 
-    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().has_config; }));
+    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().state == homedeck::HarmonyConnectionState::kConnected; }));
     ASSERT_TRUE(WaitFor([&] { return connected_events.load() > 0; }));
     ASSERT_TRUE(WaitFor([&] { return config_events.load() > 0; }));
 
@@ -799,7 +805,7 @@ TEST_F(HarmonyConnectionTest, ChangingHubHostToADifferentAddressClearsTheCachedC
         kFastBackoff);
     connection.Start();
 
-    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().has_config; }));
+    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().state == homedeck::HarmonyConnectionState::kConnected; }));
     ASSERT_FALSE(connection.Snapshot().devices.empty());
 
     {
@@ -895,7 +901,7 @@ TEST_F(HarmonyConnectionTest, ChangingHubHostDropsPendingCommandsQueuedAgainstTh
     ASSERT_TRUE(storage.SetSetting("harmony", "hub_host", 1, "192.168.1.99"));
     connection.TriggerReconnect();
 
-    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().has_config; }));
+    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().state == homedeck::HarmonyConnectionState::kConnected; }));
 
     {
         std::lock_guard<std::mutex> lock(script->mutex);
@@ -943,8 +949,10 @@ TEST_F(HarmonyConnectionTest, HandshakeFailureEntersErrorStateThenRecoversOnceIt
     // it up on its own without any external trigger.
     http_client.SetResponse(homedeck::HttpClientResponse{true, 200, kHandshakeSuccessBody});
 
-    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().has_config; }));
-    EXPECT_EQ(connection.Snapshot().state, homedeck::HarmonyConnectionState::kConnected);
+    // kConnected, not has_config: the config lands first and the state only
+    // flips once the current-activity fetch that follows it has finished.
+    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().state == homedeck::HarmonyConnectionState::kConnected; }));
+    EXPECT_TRUE(connection.Snapshot().has_config);
 
     connection.Stop();
 }
@@ -1229,7 +1237,7 @@ TEST_F(HarmonyConnectionTest, MalformedCurrentActivityResponseDropsTheConnection
         kFastBackoff, /*liveness_interval=*/std::chrono::milliseconds(30));
     connection.Start();
 
-    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().has_config; }));
+    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().state == homedeck::HarmonyConnectionState::kConnected; }));
     ASSERT_EQ(connection.Snapshot().state, homedeck::HarmonyConnectionState::kConnected);
 
     // The next liveness probe (30ms later) gets the malformed response
@@ -1268,7 +1276,7 @@ TEST_F(HarmonyConnectionTest, WrongTypedCurrentActivityResultDropsTheConnection)
         kFastBackoff, /*liveness_interval=*/std::chrono::milliseconds(30));
     connection.Start();
 
-    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().has_config; }));
+    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().state == homedeck::HarmonyConnectionState::kConnected; }));
     ASSERT_EQ(connection.Snapshot().state, homedeck::HarmonyConnectionState::kConnected);
     EXPECT_EQ(connection.Snapshot().current_activity_id, "-1");
 
@@ -1535,7 +1543,7 @@ TEST_F(HarmonyConnectionTest, DrainsStaleMessagesBeforeSendingTheInitialConfigRe
         kFastBackoff);
     connection.Start();
 
-    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().has_config; }));
+    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().state == homedeck::HarmonyConnectionState::kConnected; }));
     connection.Stop();
 
     // Proves ordering, not just that a drain happens somewhere -
@@ -1586,7 +1594,7 @@ TEST_F(HarmonyConnectionTest, DrainStaleMessagesStopsAtItsOwnIterationCap) {
         kFastBackoff);
     connection.Start();
 
-    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().has_config; }));
+    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().state == homedeck::HarmonyConnectionState::kConnected; }));
     connection.Stop();
 
     std::lock_guard<std::mutex> lock(script->mutex);
@@ -1618,7 +1626,7 @@ TEST_F(HarmonyConnectionTest, PressDeviceCommandSendsAPressWithTheGivenAction) {
         kFastBackoff);
     connection.Start();
 
-    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().has_config; }));
+    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().state == homedeck::HarmonyConnectionState::kConnected; }));
 
     const std::string action = R"({"command":"VolumeUp","type":"IRCommand","deviceId":"1"})";
     size_t sent_before;
@@ -1665,7 +1673,7 @@ TEST_F(HarmonyConnectionTest, HoldDeviceCommandSendsAHoldWithTheGivenAction) {
         kFastBackoff);
     connection.Start();
 
-    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().has_config; }));
+    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().state == homedeck::HarmonyConnectionState::kConnected; }));
 
     const std::string action = R"({"command":"VolumeUp","type":"IRCommand","deviceId":"1"})";
     size_t sent_before;
@@ -1709,7 +1717,7 @@ TEST_F(HarmonyConnectionTest, ReleaseDeviceCommandSendsAReleaseWithTheGivenActio
         kFastBackoff);
     connection.Start();
 
-    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().has_config; }));
+    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().state == homedeck::HarmonyConnectionState::kConnected; }));
 
     const std::string action = R"({"command":"VolumeUp","type":"IRCommand","deviceId":"1"})";
     size_t sent_before;
@@ -1758,7 +1766,7 @@ TEST_F(HarmonyConnectionTest, PressThenReleaseSendsExactlyThoseTwoMessagesInOrde
         kFastBackoff);
     connection.Start();
 
-    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().has_config; }));
+    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().state == homedeck::HarmonyConnectionState::kConnected; }));
 
     const std::string action = R"({"command":"VolumeUp","type":"IRCommand","deviceId":"1"})";
     size_t sent_before;
@@ -1817,7 +1825,7 @@ TEST_F(HarmonyConnectionTest, FailedCommandSendDropsTheConnectionAndReconnects) 
         kFastBackoff);
     connection.Start();
 
-    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().has_config; }));
+    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().state == homedeck::HarmonyConnectionState::kConnected; }));
     ASSERT_EQ(connection.Snapshot().state, homedeck::HarmonyConnectionState::kConnected);
 
     {
@@ -1860,7 +1868,7 @@ TEST_F(HarmonyConnectionTest, FailedSendSkipsLaterNonReleaseCommandsInTheBatch) 
         kFastBackoff);
     connection.Start();
 
-    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().has_config; }));
+    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().state == homedeck::HarmonyConnectionState::kConnected; }));
     ASSERT_EQ(connection.Snapshot().state, homedeck::HarmonyConnectionState::kConnected);
 
     {
@@ -1942,7 +1950,7 @@ TEST_F(HarmonyConnectionTest, EnqueueingPastTheCapDropsTheOldestEntriesFirst) {
     ASSERT_TRUE(storage.SetSetting("harmony", "hub_host", 1, "127.0.0.1"));
     connection.TriggerReconnect();
 
-    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().has_config; }));
+    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().state == homedeck::HarmonyConnectionState::kConnected; }));
     ASSERT_TRUE(WaitFor([&] {
         std::lock_guard<std::mutex> lock(script->mutex);
         // The connect itself sends 2 messages (config fetch, current-
@@ -2049,7 +2057,7 @@ TEST_F(HarmonyConnectionTest, StaleQueuedCommandsAreDroppedOnReconnect) {
     ASSERT_TRUE(storage.SetSetting("harmony", "hub_host", 1, "127.0.0.1"));
     connection.TriggerReconnect();
 
-    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().has_config; }));
+    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().state == homedeck::HarmonyConnectionState::kConnected; }));
     ASSERT_TRUE(WaitFor([&] {
         std::lock_guard<std::mutex> lock(script->mutex);
         return std::any_of(script->sent_texts.begin(), script->sent_texts.end(),
@@ -2091,7 +2099,7 @@ TEST_F(HarmonyConnectionTest, MidBatchSendFailurePublishesADroppedEvent) {
         http_client, [script] { return std::make_unique<FakeWebSocketClient>(script); }, storage, bus, kFastBackoff,
         kFastBackoff);
     connection.Start();
-    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().has_config; }));
+    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().state == homedeck::HarmonyConnectionState::kConnected; }));
 
     std::atomic<int> dropped_events{0};
     auto dropped_sub =
@@ -2148,7 +2156,7 @@ TEST_F(HarmonyConnectionTest, StaleReleaseCommandIsStillSentOnReconnect) {
     ASSERT_TRUE(storage.SetSetting("harmony", "hub_host", 1, "127.0.0.1"));
     connection.TriggerReconnect();
 
-    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().has_config; }));
+    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().state == homedeck::HarmonyConnectionState::kConnected; }));
     // config request + current-activity request + the release itself.
     ASSERT_TRUE(WaitFor([&] {
         std::lock_guard<std::mutex> lock(script->mutex);
@@ -2169,7 +2177,9 @@ TEST_F(HarmonyConnectionTest, ReleaseCommandIsStillAttemptedAfterAnEarlierSendFa
     homedeck::HostCacheStore cache_store(root_dir_);
     homedeck::HostSecretStore secret_store(root_dir_);
     homedeck::Storage storage(settings_store, cache_store, secret_store);
-    ASSERT_TRUE(storage.SetSetting("harmony", "hub_host", 1, "127.0.0.1"));
+    // hub_host deliberately not set yet: commands queued while unconfigured
+    // all drain as one batch once the connect succeeds, which is the only
+    // way to make the press and the release share a batch deterministically.
 
     homedeck::EventBus bus;
     FakeHttpClient http_client;
@@ -2183,7 +2193,7 @@ TEST_F(HarmonyConnectionTest, ReleaseCommandIsStillAttemptedAfterAnEarlierSendFa
         http_client, [script] { return std::make_unique<FakeWebSocketClient>(script); }, storage, bus, kFastBackoff,
         kFastBackoff);
     connection.Start();
-    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().has_config; }));
+    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().state == homedeck::HarmonyConnectionState::kDisconnected; }));
 
     std::atomic<int> dropped_events{0};
     auto dropped_sub =
@@ -2191,24 +2201,12 @@ TEST_F(HarmonyConnectionTest, ReleaseCommandIsStillAttemptedAfterAnEarlierSendFa
 
     {
         std::lock_guard<std::mutex> lock(script->mutex);
-        script->block_next_send = true;
-        script->send_should_succeed = false;
+        script->fail_send_containing = "first";
     }
-    // Same back-to-back-enqueue idiom as StopDuringAnInFlightBatchSendPublishesADroppedEvent
-    // above, relying on both landing in pending_commands_ before the
-    // connection loop's own thread wakes and swaps it into one batch.
     connection.PressDeviceCommand(R"({"idx":"first"})");
     connection.ReleaseDeviceCommand(R"({"idx":"second"})");
-
-    {
-        std::unique_lock<std::mutex> lock(script->mutex);
-        ASSERT_TRUE(script->send_cv.wait_for(lock, std::chrono::seconds(3), [&] { return script->send_blocked; }));
-    }
-    {
-        std::lock_guard<std::mutex> lock(script->mutex);
-        script->release_blocked_send = true;
-    }
-    script->send_cv.notify_all();
+    ASSERT_TRUE(storage.SetSetting("harmony", "hub_host", 1, "127.0.0.1"));
+    connection.TriggerReconnect();
 
     ASSERT_TRUE(WaitFor([&] { return dropped_events.load() > 0; }));
     EXPECT_EQ(dropped_events.load(), 1) << "one drop event for the batch, not one per dropped entry";
@@ -2326,7 +2324,7 @@ TEST_F(HarmonyConnectionTest, StopDuringAnInFlightBatchSendPublishesADroppedEven
         http_client, [script] { return std::make_unique<FakeWebSocketClient>(script); }, storage, bus, kFastBackoff,
         kFastBackoff);
     connection.Start();
-    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().has_config; }));
+    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().state == homedeck::HarmonyConnectionState::kConnected; }));
 
     std::atomic<int> dropped_events{0};
     auto dropped_sub =
@@ -2412,7 +2410,7 @@ TEST_F(HarmonyConnectionTest, RealBackendConnectsHandshakesAndFetchesConfigOverA
         kFastBackoff);
     connection.Start();
 
-    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().has_config; }));
+    ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().state == homedeck::HarmonyConnectionState::kConnected; }));
     ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().state == homedeck::HarmonyConnectionState::kConnected; }));
 
     homedeck::HarmonyConnectionSnapshot snapshot = connection.Snapshot();
