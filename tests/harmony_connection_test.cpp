@@ -2530,6 +2530,12 @@ TEST_F(HarmonyConnectionTest, UnusableLivenessProbesDropTheConnection) {
 
         ASSERT_TRUE(WaitFor([&] { return connection.Snapshot().has_config; }));
         if (probe == Probe::kSendFails) {
+            // Connected first, so the failing send lands on a liveness probe
+            // and not on the connect's own current-activity request. The
+            // other cases wait on has_config because their bad reply can drop
+            // the connection within one poll of it becoming connected.
+            ASSERT_TRUE(WaitFor(
+                [&] { return connection.Snapshot().state == homedeck::HarmonyConnectionState::kConnected; }));
             std::lock_guard<std::mutex> lock(script->mutex);
             script->send_should_succeed = false;
         }
