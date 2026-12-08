@@ -146,7 +146,9 @@ why that split exists. Checking for the following defect classes:
   (`githooks/check-unchecked-json-field-access.sh`); a strict `.dump()`
   (default error handler) in a file that handles raw mDNS bytes, which
   throws on invalid UTF-8 - `std::abort()` on firmware
-  (`githooks/check-json-dump-strict.sh`); a staged generated file -
+  (`githooks/check-json-dump-strict.sh`); a test that roots its scratch
+  directory at `::testing::TempDir()` without a process id, so concurrent
+  suite runs collide (`githooks/check-test-temp-dir.sh`); a staged generated file -
   Python bytecode, object file or log - that belongs in `.gitignore`
   (`githooks/check-build-artifacts.sh`); a comment or doc that cites a
   repo file path (a directory path under a top-level repo directory, or a

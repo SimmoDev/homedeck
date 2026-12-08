@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Runs the doc-narration, hardware.md-scope, ESP-IDF-return, curl-timeout,
 # esp-http-timeout, unauthenticated-route, json-field-type,
-# json-dump-strict, build-artifact, comment-path, stale-claim, security-surface, shellcheck, and
-# secret-scan checks
+# json-dump-strict, test-temp-dir, build-artifact, comment-path, stale-claim,
+# security-surface, shellcheck, and secret-scan checks
 # against staged files.
 # Only check-secrets.sh blocks the commit - its patterns are narrow and
 # high-precision (private key headers, known credential-token shapes) and a
-# missed leak is high-severity and hard to reverse once pushed. The other thirteen checks
-# are heuristic (free-text wording/narration, or syntactic checks that
+# missed leak is high-severity and hard to reverse once pushed. The other
+# fourteen checks are heuristic (free-text wording/narration, or syntactic checks that
 # sometimes need human judgment) and stay warn-only, so a false positive
 # there can't force a --no-verify habit that would also bypass the secret
 # scan. Activate with:
@@ -76,6 +76,8 @@ if [ -n "$cpp_files" ]; then
     "$repo_root/tools/githooks/check-unchecked-json-field-access.sh" $cpp_files || found_issue=1
     # shellcheck disable=SC2086
     "$repo_root/tools/githooks/check-json-dump-strict.sh" $cpp_files || found_issue=1
+    # shellcheck disable=SC2086
+    "$repo_root/tools/githooks/check-test-temp-dir.sh" $cpp_files || found_issue=1
 fi
 
 # Staged shell scripts, including the extensionless hooks in this directory.

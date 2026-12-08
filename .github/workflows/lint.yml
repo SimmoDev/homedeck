@@ -1,10 +1,10 @@
 name: Lint check
 
-# Runs the ten tools/githooks/ checks that have no other CI backstop
+# Runs the eleven tools/githooks/ checks that have no other CI backstop
 # (check-esp-idf-returns.sh/check-curl-timeouts.sh/check-esp-http-timeouts.sh/
 # check-unauthenticated-routes.sh/check-unchecked-json-field-access.sh/
-# check-json-dump-strict.sh/check-build-artifacts.sh/check-comment-paths.sh/
-# check-stale-claims.sh,
+# check-json-dump-strict.sh/check-test-temp-dir.sh/check-build-artifacts.sh/
+# check-comment-paths.sh/check-stale-claims.sh,
 # plus check-security-surface.sh over a pull request's range) against every
 # tracked file, not just a commit's diff - same "the local pre-commit hook
 # only ever sees staged files, so a violation in a file nobody happens to
@@ -82,7 +82,7 @@ jobs:
             ':!firmware/components/m5stack_tab5/**' ':!src/third_party/**' ':!simulator/lv_conf.h')
           bash tools/githooks/check-stale-claims.sh $files
 
-      - name: Run check-curl-timeouts.sh, check-unauthenticated-routes.sh, check-unchecked-json-field-access.sh, and check-json-dump-strict.sh against every tracked .cpp/.h/.hpp file
+      - name: Run check-curl-timeouts.sh, check-unauthenticated-routes.sh, check-unchecked-json-field-access.sh, check-json-dump-strict.sh, and check-test-temp-dir.sh against every tracked .cpp/.h/.hpp file
         continue-on-error: true
         run: |
           files=$(git ls-files -- '*.cpp' '*.h' '*.hpp')
@@ -90,3 +90,4 @@ jobs:
           bash tools/githooks/check-unauthenticated-routes.sh $files
           bash tools/githooks/check-unchecked-json-field-access.sh $files
           bash tools/githooks/check-json-dump-strict.sh $files
+          bash tools/githooks/check-test-temp-dir.sh $files
