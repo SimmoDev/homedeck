@@ -4,6 +4,7 @@
 #include "platform/host/secret_store.h"
 #include "platform/host/settings_store.h"
 #include "third_party/nlohmann/json.hpp"
+#include "test_temp_dir.h"
 
 #include <gtest/gtest.h>
 
@@ -21,9 +22,7 @@ public:
 class LoggerTest : public ::testing::Test {
 protected:
     void SetUp() override {
-        root_dir_ = std::filesystem::path(::testing::TempDir()) /
-                    ("homedeck_logger_test_" +
-                     std::string(::testing::UnitTest::GetInstance()->current_test_info()->name()));
+        root_dir_ = homedeck::testing::UniqueTestDir("homedeck_logger_test_");
         std::filesystem::remove_all(root_dir_);
         settings_store_ = std::make_unique<homedeck::HostSettingsStore>(root_dir_);
         cache_store_ = std::make_unique<homedeck::HostCacheStore>(root_dir_);

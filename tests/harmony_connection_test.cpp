@@ -5,6 +5,7 @@
 #include "platform/host/secret_store.h"
 #include "platform/host/settings_store.h"
 #include "platform/host/websocket_client.h"
+#include "test_temp_dir.h"
 
 #include <gtest/gtest.h>
 
@@ -222,9 +223,7 @@ void PushStaleResponse(const std::shared_ptr<WsScript>& script, std::string resp
 class HarmonyConnectionTest : public ::testing::Test {
 protected:
     void SetUp() override {
-        root_dir_ = std::filesystem::path(::testing::TempDir()) /
-                    ("homedeck_harmony_connection_test_" +
-                     std::string(::testing::UnitTest::GetInstance()->current_test_info()->name()));
+        root_dir_ = homedeck::testing::UniqueTestDir("homedeck_harmony_connection_test_");
         std::filesystem::remove_all(root_dir_);
     }
 

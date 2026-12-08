@@ -4,6 +4,7 @@
 #include "platform/host/cache_store.h"
 #include "platform/host/secret_store.h"
 #include "platform/host/settings_store.h"
+#include "test_temp_dir.h"
 
 #include <gtest/gtest.h>
 
@@ -67,9 +68,7 @@ bool WaitFor(Predicate predicate, int max_attempts = 200) {
 class WeatherProviderTest : public ::testing::Test {
 protected:
     void SetUp() override {
-        root_dir_ = std::filesystem::path(::testing::TempDir()) /
-                    ("homedeck_weather_provider_test_" +
-                     std::string(::testing::UnitTest::GetInstance()->current_test_info()->name()));
+        root_dir_ = homedeck::testing::UniqueTestDir("homedeck_weather_provider_test_");
         std::filesystem::remove_all(root_dir_);
     }
 

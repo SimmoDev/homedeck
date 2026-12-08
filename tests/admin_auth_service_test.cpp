@@ -3,6 +3,7 @@
 #include "platform/host/cache_store.h"
 #include "platform/host/secret_store.h"
 #include "platform/host/settings_store.h"
+#include "test_temp_dir.h"
 
 #include <gtest/gtest.h>
 #include <mbedtls/pkcs5.h>
@@ -26,9 +27,7 @@ public:
 class AdminAuthServiceTest : public ::testing::Test {
 protected:
     void SetUp() override {
-        root_dir_ = std::filesystem::path(::testing::TempDir()) /
-                    ("homedeck_admin_auth_test_" +
-                     std::string(::testing::UnitTest::GetInstance()->current_test_info()->name()));
+        root_dir_ = homedeck::testing::UniqueTestDir("homedeck_admin_auth_test_");
         std::filesystem::remove_all(root_dir_);
         settings_store_ = std::make_unique<homedeck::HostSettingsStore>(root_dir_);
         cache_store_ = std::make_unique<homedeck::HostCacheStore>(root_dir_);

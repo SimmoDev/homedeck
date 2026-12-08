@@ -8,6 +8,7 @@
 #include "platform/host/websocket_client.h"
 #include "platform/mdns_browser.h"
 #include "third_party/nlohmann/json.hpp"
+#include "test_temp_dir.h"
 
 #include <gtest/gtest.h>
 
@@ -327,9 +328,7 @@ constexpr std::chrono::milliseconds kFastBrowse{5};
 class KodiClientTest : public ::testing::Test {
 protected:
     void SetUp() override {
-        root_dir_ = std::filesystem::path(::testing::TempDir()) /
-                    ("homedeck_kodi_client_test_" +
-                     std::string(::testing::UnitTest::GetInstance()->current_test_info()->name()));
+        root_dir_ = homedeck::testing::UniqueTestDir("homedeck_kodi_client_test_");
         std::filesystem::remove_all(root_dir_);
     }
     void TearDown() override { std::filesystem::remove_all(root_dir_); }
