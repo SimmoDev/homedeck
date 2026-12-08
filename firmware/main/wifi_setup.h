@@ -76,7 +76,7 @@ struct WifiCredentialsCheck {
 // Also wires up `network_status` here rather than in ConnectToWifi()
 // below, specifically because the WIFI_EVENT/IP_EVENT handlers that
 // write into it are registered inside this function - wiring it in any
-// later would leave a real window where a live event (e.g. from the
+// later would leave a window where a live event (e.g. from the
 // Touch UI Wi-Fi setup screen submitting credentials directly) could
 // fire before network_status is set. Must outlive every subsequent
 // call in this file.
@@ -90,7 +90,7 @@ WifiCredentialsCheck InitWifiAndCheckStoredCredentials(FirmwareNetworkStatus& ne
 // via ApplyWifiCredentials below) and the device connects. See
 // docs/architecture/networking.md#initial-wi-fi-provisioning and ADR-0006
 // for why this is a small HomeDeck-owned HTTP form rather than ESP-IDF's
-// wifi_provisioning component (a real incompatibility with this
+// wifi_provisioning component (an incompatibility with this
 // project's esp_wifi_remote stack, not a design preference).
 void ConnectToWifi(const WifiUiCallbacks& ui_callbacks = {});
 

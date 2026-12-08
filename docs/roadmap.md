@@ -174,7 +174,7 @@ simulator.
       instead, once one of those modules is a consumer.
 - [x] RTC time synchronization — the RX8130CE RTC (see
       [hardware.md](architecture/hardware.md#rtc)) had never been set,
-      a real gap this item closes now that Wi-Fi exists to fix it over.
+      a gap this item closes now that Wi-Fi exists to fix it over.
       SNTP against `pool.ntp.org` once Wi-Fi connects, corrected back
       into the physical RTC on every sync (`Rx8130TimeSource::SetTime()`,
       `firmware/main/homedeck.cpp`'s `StartTimeSync()`) rather than a
@@ -183,7 +183,7 @@ simulator.
       Firmware-only, same as crash/reboot diagnostics — the simulator's
       host OS already keeps correct time on its own. Timezone support
       (the RTC's fields are still interpreted with no TZ conversion
-      anywhere in this project) remains a separate, real gap, not solved
+      anywhere in this project) remains a separate gap, not solved
       here — a future item, not yet placed against a specific milestone.
 - [x] Configuration service (storage-backed) across the storage tiers
       (NVS, internal flash filesystem — see

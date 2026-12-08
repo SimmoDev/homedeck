@@ -40,13 +40,13 @@ constexpr int kConnectedBit = BIT0;
 constexpr int kMaxSetupReconnectAttempts = 5;
 // A normal-mode (already-provisioned) reconnect never gives up per the
 // above, but silently retrying forever with no way for the user to
-// intervene is its own real gap if the stored network is gone for good
+// intervene is its own gap if the stored network is gone for good
 // (moved house, router replaced) rather than just briefly down
 // - see WifiReconnectPolicy::ShouldOfferRecovery() and
 // StartRecoveryAccessPoint() below. Each failed attempt costs ~2.9s
 // end to end (kReconnectBackoffMs's 500ms plus the SDIO round trip to
 // the C6 for esp_wifi_connect() to fail), not the bare 500ms backoff
-// alone - 40 attempts is ~2 minutes at that real rate, long enough to
+// alone - 40 attempts is ~2 minutes at that rate, long enough to
 // ride out a router reboot without offering a recovery access point
 // prematurely, short enough that a network gone for good doesn't leave
 // the device silently unreachable indefinitely.
@@ -688,7 +688,7 @@ void OnGotIp(WifiSetupState& state, const ip_event_got_ip_t& event) {
         state.setup_server = nullptr;
         state.ap_client_count = 0;
         state.initial_provisioning = false;
-        // A real successful connection deserves its own full set of
+        // A successful connection deserves its own full set of
         // attempts before either the setup-mode cap or the recovery
         // threshold applies again, the same as a fresh credential
         // submission already gets via ApplyWifiCredentials() - see

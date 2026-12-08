@@ -31,7 +31,7 @@ specific module.
   [ADR-0002](../decisions/ADR-0002-technology-stack.md#3-embedded-webwebsocket-server).
 - **Configuration** — reading/writing user and module settings; every
   persisted blob carries a schema version field from the start, with
-  migration logic deferred until a real breaking change exists to migrate
+  migration logic deferred until a breaking change exists to migrate
   from.
 - **Storage** — persistence for configuration, cached data, and credentials,
   split across three tiers by data characteristics and namespaced per

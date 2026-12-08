@@ -308,12 +308,11 @@ TEST_F(AdminAuthServiceTest, ConcurrentLoginAndValidateSessionDoNotRaceOrCorrupt
     auto initial_token = auth.SetInitialPassword("correct horse battery staple");
     ASSERT_TRUE(initial_token.has_value());
 
-    // Real HTTP-worker-thread concurrency is exactly what mutex_ exists to
-    // guard against (see admin_auth_service.h's own class comment) - this
-    // drives ValidateSession() from several real threads while a separate
-    // thread runs real Login() attempts (the expensive PBKDF2 path
-    // Login()'s own mutex-scope fix now runs outside the lock for), the
-    // same shape of test as ota_routes_test.cpp's
+    // HTTP worker threads calling in concurrently is what mutex_ exists to
+    // guard against (see admin_auth_service.h's own class comment). This
+    // drives ValidateSession() from several threads while a separate thread
+    // runs Login() attempts (the expensive PBKDF2 path, which Login() runs
+    // outside the lock), the same shape of test as ota_routes_test.cpp's
     // ConcurrentUploadIsRejectedRatherThanRacingTheFirst. A session
     // unrelated to any of the concurrent Login() activity must never be
     // corrupted or evicted by it.

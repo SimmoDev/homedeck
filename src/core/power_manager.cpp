@@ -109,7 +109,7 @@ void PowerManager::OnTick() {
         }
     } else if (state_ == PowerState::kSleeping && inactive_ms < kIdleTimeoutMs) {
         // Same threshold Idle->Active already wakes on - inactive_ms is
-        // one shared counter only real activity resets, so one bar is
+        // one shared counter only user activity resets, so one bar is
         // correct for waking from either low-power state; this also
         // means a direct Sleeping->Active wake (skipping Idle) falls out
         // naturally, no special-casing needed.

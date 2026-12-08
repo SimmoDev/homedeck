@@ -150,8 +150,8 @@ directly from `src/`, plus firmware-specific
 day-to-day use - the steps here are the full explanation of what they
 do and why, worth reading at least once.
 
-1. `docker pull espressif/idf:v5.4.3` (not yet pulled on every machine —
-   run this before the first build/flash after upgrading from v5.4.2).
+1. `docker pull espressif/idf:v5.4.3` to fetch the pinned image if the
+   machine doesn't have it yet.
 2. Build the Web UI bundle first if you haven't (`cd webui && npm ci &&
    npm run build` — see [Build/test workflow](#buildtest-workflow)
    below). `idf.py build` fails at CMake configure time with a clear
