@@ -21,6 +21,9 @@ read that first if a script here does something unexpected.
   connect burst of [issue #8](https://github.com/SimmoDev/homedeck/issues/8))
   and saves the core dump. The admin password goes in `HOMEDECK_PASSWORD`;
   needs `curl` and `jq`.
+- `wifi-recovery-test.sh [options]` - cuts and restores the device's Wi-Fi
+  network and checks the outage behaviour; see
+  [Wi-Fi recovery test](#wi-fi-recovery-test).
 - `decode-coredump.sh <coredump.bin> [elf]` - decodes a downloaded core dump
   into a backtrace in the `espressif/idf:v5.4.3` container. The ELF must be
   from the flashed build (default `firmware/build/homedeck.elf`).
@@ -63,6 +66,50 @@ diagnostics and connection checks, expecting a `software` reset reason
 does not send a wrong password, because the login lockout is device-wide.
 Touch UI behaviour, sleep/wake and the recovery access point are outside what
 the API can reach and stay manual.
+
+## Wi-Fi recovery test
+
+`wifi-recovery-test.sh` checks the device's reconnect and recovery behaviour
+(see [networking.md](../docs/architecture/networking.md#recovery-access-point))
+by switching its Wi-Fi network off and on. The admin password goes in
+`HOMEDECK_PASSWORD`. It needs `curl`, `jq`, `python3` and `nmcli`, a wired
+route to the device, and a Wi-Fi interface that NetworkManager controls: the
+script joins the recovery access point with it, and restores the
+interface's previous connection on exit.
+
+```sh
+export HOMEDECK_NET_DOWN="ssh root@192.168.1.1 'wifi down radio0'"
+export HOMEDECK_NET_UP="ssh root@192.168.1.1 'wifi up radio0'"
+HOMEDECK_PASSWORD=... tools/wifi-recovery-test.sh --host 192.168.1.50
+```
+
+`HOMEDECK_NET_DOWN` and `HOMEDECK_NET_UP` are shell commands (the example is
+an OpenWrt router); without them the script asks you to switch the network
+by hand. Options: `--scenario short|recovery|all`, `--loops N`,
+`--iface NAME`, `--skip-smoke-test`, and `--prompt-tap`.
+
+It checks that:
+
+- An outage of 30 s, below the 40-attempt threshold, ends with the device
+  reconnecting by itself and no recovery access point offered.
+- A longer outage brings up the open `HomeDeck-xxxxxx` access point, whose
+  form is served, rejects an empty network name and holds a submitted
+  request for approval instead of applying it.
+- With a client joined to the access point and the network back, the device
+  stays off its network for 75 s, then reconnects after the client leaves
+  and the access point goes away.
+- A second outage after that reconnect offers the access point again.
+- After each recovery the reset reason and core-dump flag are unchanged and
+  `device-smoke-test/smoke_test.py` passes.
+
+`--prompt-tap` adds two steps that need a person at the device: tapping
+Deny on a request for a decoy network, and, with `HOMEDECK_WIFI_SSID` and
+`HOMEDECK_WIFI_PASSWORD` set to the device's own network, tapping Allow on
+a request carrying those credentials, which must reconnect the device.
+Without it a decoy request is left pending on the Touch UI until the device
+reconnects. A recovery pass takes about 8 minutes. The prompt's display
+behaviour while the device is Sleeping and the Touch UI keyboard path stay
+manual.
 
 ## Kodi on-hardware checks
 

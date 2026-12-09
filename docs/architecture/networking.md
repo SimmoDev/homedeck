@@ -75,8 +75,9 @@ Sleeping the screen stays dark until the next touch, which wakes it onto the
 prompt. Credentials typed on the Touch UI's own keyboard apply
 directly. See
 [ADR-0032](../decisions/ADR-0032-recovery-access-point-approval.md); the
-recovery access point's bring-up is not covered by automated tests, so it
-is verified on a Tab5 only.
+recovery access point's bring-up is not covered by unit tests; it is
+verified on a Tab5 with
+[`tools/wifi-recovery-test.sh`](../../tools/README.md#wi-fi-recovery-test).
 
 ## LAN discovery
 
